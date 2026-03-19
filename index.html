@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English 9 - Smart Quiz</title>
+    <style>
+        :root { 
+            --primary: #2563eb; 
+            --secondary: #10b981; 
+            --wrong: #ef4444;
+            --bg: #f1f5f9; 
+            --text: #0f172a; 
+        }
+        
+        body { 
+            font-family: 'Inter', system-ui, -apple-system, sans-serif; 
+            background-color: var(--bg); 
+            color: var(--text); 
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            /* Tối ưu cho màn hình 1280x1080 125% */
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container { 
+            width: 95%;
+            max-width: 1200px;
+            height: 98vh;
+            background: white; 
+            padding: 15px 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 { font-size: 1.4rem; text-align: center; margin: 5px 0; color: var(--primary); }
+        .desc { text-align: center; font-size: 0.85rem; color: #64748b; margin-bottom: 10px; }
+        
+        /* Layout 6 câu chia làm 2 cột để tiết kiệm không gian đứng */
+        #quiz-area { 
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .quiz-item { 
+            background: #fff; 
+            border: 1px solid #e2e8f0; 
+            padding: 10px; 
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .question-text { font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: #334155; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        
+        .option-label { 
+            display: flex; align-items: center; padding: 6px 10px; 
+            border: 1px solid #cbd5e1; border-radius: 6px; 
+            cursor: pointer; transition: 0.2s; font-size: 0.85rem; 
+        }
+        
+        .option-label:hover { background: #f8fafc; }
+        input[type="radio"] { margin-right: 8px; }
+
+        .selected { background-color: #fef9c3 !important; border-color: #facc15 !important; }
+        .correct-ans { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #15803d !important; }
+        .wrong-ans { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #b91c1c !important; }
+
+        .explanation { 
+            margin-top: 5px; font-size: 0.8rem; color: #64748b; 
+            display: none; padding-top: 5px; border-top: 1px dashed #cbd5e1; 
+        }
+
+        .controls { 
+            display: flex; justify-content: center; align-items: center; 
+            gap: 20px; padding: 10px 0; border-top: 1px solid #e2e8f0; margin-top: 10px;
+        }
+
+        button { padding: 8px 25px; font-size: 0.9rem; font-weight: 600; border: none; border-radius: 20px; cursor: pointer; transition: 0.3s; }
+        .btn-new { background: var(--primary); color: white; }
+        .btn-grade { background: var(--secondary); color: white; }
+        
+        #result-summary { font-size: 1.1rem; font-weight: bold; color: var(--primary); min-width: 200px; text-align: center;}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>English 9: Smart Pronunciation Quiz</h1>
+    <p class="desc">Hệ thống tự động ưu tiên các câu bạn thường xuyên làm sai.</p>
+    
+    <div id="quiz-area"></div>
+
+    <div class="controls">
+        <button class="btn-new" onclick="initQuiz()">Lượt mới (6 câu)</button>
+        <div id="result-summary"></div>
+        <button class="btn-grade" onclick="calculateScore()">Chấm điểm</button>
+    </div>
+</div>
+
+<script>
+    // Dữ liệu câu hỏi (Giữ nguyên từ file gốc của bạn)
+    const questionBank = [
+        { id: 1, q: "visit<u>ed</u>, decid<u>ed</u>, want<u>ed</u>, look<u>ed</u>", a: "look<u>ed</u>", e: "Giải thích: 'looked' phát âm là /t/ (âm vô thanh /k/). Các từ còn lại phát âm là /ɪd/." },
+        { id: 2, q: "stop<u>s</u>, clap<u>s</u>, cook<u>s</u>, play<u>s</u>", a: "play<u>s</u>", e: "Giải thích: 'plays' phát âm là /z/. Các từ còn lại phát âm là /s/." },
+        { id: 3, q: "<u>sh</u>ool, <u>ch</u>ild, <u>ch</u>eese, <u>ch</u>urch", a: "<u>sh</u>ool", e: "Giải thích: 'school' phát âm là /k/. Các từ còn lại phát âm là /tʃ/." },
+        { id: 4, q: "envir<u>o</u>nment, cl<u>i</u>mate, l<u>i</u>tter, wildl<u>i</u>fe", a: "l<u>i</u>tter", e: "Giải thích: 'litter' phát âm là /ɪ/. Các từ còn lại phát âm là /aɪ/." },
+        { id: 5, q: "mo<u>th</u>er, <u>th</u>ink, <u>th</u>ere, <u>th</u>ose", a: "<u>th</u>ink", e: "Giải thích: 'think' phát âm là /θ/. Các từ còn lại phát âm là /ð/." },
+        { id: 6, q: "<u>o</u>cean, b<u>ea</u>ch, cl<u>ea</u>n, s<u>ea</u>t", a: "<u>o</u>cean", e: "Giải thích: 'ocean' phát âm là /ə/. Các từ còn lại phát âm là /i:/." },
+        { id: 7, q: "st<u>a</u>ndard, n<u>a</u>tural, d<u>a</u>nger, h<u>a</u>bitat", a: "d<u>a</u>nger", e: "Giải thích: 'danger' phát âm là /eɪ/. Các từ còn lại phát âm là /æ/." },
+        { id: 8, q: "work<u>ed</u>, watch<u>ed</u>, clean<u>ed</u>, stopp<u>ed</u>", a: "clean<u>ed</u>", e: "Giải thích: 'cleaned' phát âm là /d/. Các từ còn lại phát âm là /t/." },
+        { id: 9, q: "unit<u>s</u>, topic<u>s</u>, park<u>s</u>, friend<u>s</u>", a: "friend<u>s</u>", e: "Giải thích: 'friends' phát âm là /z/. Các từ còn lại phát âm là /s/." },
+        { id: 10, q: "men<u>tion</u>, ques<u>tion</u>, ac<u>tion</u>, educa<u>tion</u>", a: "ques<u>tion</u>", e: "Giải thích: 'question' phát âm là /tʃən/. Các từ còn lại là /ʃən/." },
+        { id: 11, q: "p<u>a</u>ssed, m<u>a</u>nage, l<u>a</u>ugh, g<u>a</u>rden", a: "m<u>a</u>nage", e: "Giải thích: 'manage' phát âm là /æ/. Các từ còn lại là /a:/." },
+        { id: 12, q: "l<u>au</u>gh, t<u>ou</u>gh, gh<u>o</u>st, r<u>ou</u>gh", a: "gh<u>o</u>st", e: "Giải thích: 'ghost' phát âm là /ɡəʊst/. Các từ còn lại âm 'gh' phát âm là /f/." },
+        { id: 13, q: "br<u>ea</u>the, t<u>oo</u>th, thr<u>ou</u>gh, th<u>a</u>nk", a: "br<u>ea</u>the", e: "Giải thích: 'breathe' (v) phát âm là /ð/. Các từ còn lại phát âm là /θ/." },
+        { id: 14, q: "c<u>o</u>llect, c<u>o</u>ver, c<u>o</u>lor, c<u>o</u>mfort", a: "c<u>o</u>llect", e: "Giải thích: 'collect' phát âm là /ə/. Các từ còn lại là âm /ʌ/." },
+        { id: 15, q: "de<u>s</u>ign, <u>s</u>olar, fo<u>ss</u>il, mu<u>s</u>ic", a: "<u>s</u>olar", e: "Giải thích: 'solar' phát âm là /s/. Các từ còn lại phát âm là /z/." },
+        { id: 16, q: "ex<u>ch</u>ange, rea<u>ch</u>, <u>ch</u>ampagne, <u>ch</u>ildren", a: "<u>ch</u>ampagne", e: "Giải thích: 'champagne' phát âm là /ʃ/. Các từ còn lại là /tʃ/." },
+        { id: 17, q: "<u>h</u>obby, <u>h</u>onest, <u>h</u>umor, <u>h</u>ungry", a: "<u>h</u>onest", e: "Giải thích: 'honest' có âm 'h' câm. Các từ còn lại phát âm /h/." },
+        { id: 18, q: "l<u>o</u>cal, contr<u>o</u>l, fl<u>o</u>w, p<u>o</u>wer", a: "p<u>o</u>wer", e: "Giải thích: 'power' phát âm là /aʊ/. Các từ còn lại là /əʊ/." },
+        { id: 19, q: "pl<u>ai</u>d, pl<u>ai</u>n, m<u>ai</u>n, r<u>ai</u>n", a: "pl<u>ai</u>d", e: "Giải thích: 'plaid' phát âm là /æ/. Các từ còn lại phát âm là /eɪ/." },
+        { id: 20, q: "<u>s</u>ugar, <u>s</u>easide, <u>s</u>and, <u>s</u>oil", a: "<u>s</u>ugar", e: "Giải thích: 'sugar' phát âm là /ʃ/. Các từ còn lại phát âm là /s/." },
+        { id: 21, q: "divid<u>ed</u>, spoil<u>ed</u>, pray<u>ed</u>, seem<u>ed</u>", a: "divid<u>ed</u>", e: "Giải thích: 'divided' phát âm /ɪd/. Các từ còn lại là /d/." },
+        { id: 22, q: "s<u>i</u>ght, m<u>i</u>neral, b<u>i</u>ll, c<u>i</u>ty", a: "s<u>i</u>ght", e: "Giải thích: 'sight' phát âm là /aɪ/. Các từ còn lại là /ɪ/." },
+        { id: 23, q: "thr<u>ea</u>ten, <u>ea</u>rth, h<u>ea</u>lthy, br<u>ea</u>the", a: "br<u>ea</u>the", e: "Giải thích: 'breathe' phát âm là /i:/. Các từ còn lại phát âm là /e/." },
+        { id: 24, q: "vulc<u>a</u>no, fl<u>o</u>w, c<u>oa</u>st, l<u>o</u>st", a: "l<u>o</u>st", e: "Giải thích: 'lost' phát âm là /ɒ/. Các từ còn lại là /əʊ/." },
+        { id: 25, q: "<u>u</u>nique, t<u>u</u>nic, <u>u</u>nit, <u>u</u>niversity", a: "<u>u</u>nique", e: "Giải thích: 'unique' có trọng âm và âm cuối đặc biệt. Các từ còn lại bắt đầu bằng /ju:/." },
+        { id: 26, q: "<u>ea</u>rthquake, w<u>ea</u>ther, alth<u>ou</u>gh, tog<u>e</u>ther", a: "<u>ea</u>rthquake", e: "Giải thích: 'earthquake' phát âm là /θ/. Các từ còn lại phát âm là /ð/." },
+        { id: 27, q: "<u>c</u>elebrate, <u>c</u>andy, <u>c</u>ity, <u>c</u>enter", a: "<u>c</u>andy", e: "Giải thích: 'candy' phát âm là /k/. Các từ còn lại là /s/." },
+        { id: 28, q: "m<u>ou</u>ntain, c<u>ou</u>ntry, cl<u>ou</u>dy, h<u>ou</u>se", a: "c<u>ou</u>ntry", e: "Giải thích: 'country' phát âm là /ʌ/. Các từ còn lại là /aʊ/." },
+        { id: 29, q: "watch<u>ed</u>, practic<u>ed</u>, mend<u>ed</u>, laugh<u>ed</u>", a: "mend<u>ed</u>", e: "Giải thích: 'mended' phát âm là /ɪd/. Các từ còn lại là /t/." },
+        { id: 30, q: "book<u>s</u>, cat<u>s</u>, dog<u>s</u>, map<u>s</u>", a: "dog<u>s</u>", e: "Giải thích: 'dogs' phát âm là /z/. Các từ còn lại là /s/." },
+        { id: 31, q: "pl<u>ea</u>sure, s<u>ou</u>nd, s<u>a</u>me, s<u>u</u>n", a: "pl<u>ea</u>sure", e: "Giải thích: 'pleasure' phát âm là /ʒ/. Các từ còn lại là /s/." },
+        { id: 32, q: "<u>ch</u>ef, <u>Ch</u>ristmas, <u>ch</u>eck, <u>ch</u>air", a: "<u>ch</u>ef", e: "Giải thích: 'chef' phát âm là /ʃ/. Các từ còn lại phát âm /k/ hoặc /tʃ/." },
+        { id: 33, q: "w<u>oo</u>d, f<u>oo</u>d, f<u>oo</u>t, c<u>oo</u>k", a: "f<u>oo</u>d", e: "Giải thích: 'food' phát âm là /u:/. Các từ còn lại là /ʊ/." },
+        { id: 34, q: "gr<u>ea</u>t, st<u>ea</u>k, b<u>ea</u>n, br<u>ea</u>k", a: "b<u>ea</u>n", e: "Giải thích: 'bean' phát âm là /i:/. Các từ còn lại phát âm là /eɪ/." },
+        { id: 35, q: "h<u>ea</u>r, cl<u>ea</u>r, b<u>ea</u>r, n<u>ea</u>r", a: "b<u>ea</u>r", e: "Giải thích: 'bear' phát âm là /eə/. Các từ còn lại là /ɪə/." },
+        { id: 36, q: "lov<u>ed</u>, teas<u>ed</u>, wash<u>ed</u>, rain<u>ed</u>", a: "wash<u>ed</u>", e: "Giải thích: 'washed' phát âm là /t/. Các từ còn lại phát âm là /d/." },
+        { id: 37, q: "s<u>ay</u>s, p<u>ay</u>s, st<u>ay</u>s, pl<u>ay</u>s", a: "s<u>ay</u>s", e: "Giải thích: 'says' phát âm là /sez/. Các từ còn lại phát âm là /eɪz/." },
+        { id: 38, q: "<u>ch</u>ore, <u>ch</u>emistry, <u>ch</u>eck, <u>ch</u>ange", a: "<u>ch</u>emistry", e: "Giải thích: 'chemistry' phát âm là /k/. Các từ còn lại là /tʃ/." },
+        { id: 39, q: "ma<u>ch</u>ine, <u>ch</u>eap, tea<u>ch</u>er, <u>ch</u>ild", a: "ma<u>ch</u>ine", e: "Giải thích: 'machine' phát âm là /ʃ/. Các từ còn lại là /tʃ/." },
+        { id: 40, q: "f<u>u</u>ture, ret<u>u</u>rn, f<u>u</u>rniture, c<u>u</u>lture", a: "ret<u>u</u>rn", e: "Giải thích: 'return' phát âm là /ɜ:/. Các từ còn lại là âm /tʃə/." },
+        { id: 41, q: "an<u>c</u>ient, <u>c</u>limate, <u>c</u>razy, <u>c</u>age", a: "an<u>c</u>ient", e: "Giải thích: 'ancient' phát âm là /ʃ/. Các từ còn lại phát âm là /k/." },
+        { id: 42, q: "vill<u>a</u>ge, pass<u>a</u>ge, mess<u>a</u>ge, gar<u>a</u>ge", a: "gar<u>a</u>ge", e: "Giải thích: 'garage' thường có âm cuối /ɑːʒ/. Các từ còn lại là /ɪdʒ/." },
+        { id: 43, q: "need<u>ed</u>, want<u>ed</u>, point<u>ed</u>, lik<u>ed</u>", a: "lik<u>ed</u>", e: "Giải thích: 'liked' phát âm là /t/. Các từ còn lại phát âm là /ɪd/." },
+        { id: 44, q: "invit<u>es</u>, com<u>es</u>, arriv<u>es</u>, lov<u>es</u>", a: "invit<u>es</u>", e: "Giải thích: 'invites' phát âm là /s/. Các từ còn lại là /z/." },
+        { id: 45, q: "h<u>ea</u> head, br<u>ea</u>d, d<u>ea</u>d, b<u>ea</u>d", a: "b<u>ea</u>d", e: "Giải thích: 'bead' phát âm là /i:/. Các từ còn lại là /e/." },
+        { id: 46, q: "<u>ea</u>rly, b<u>ea</u>t, t<u>ea</u>cher, <u>ea</u>t", a: "<u>ea</u>rly", e: "Giải thích: 'early' phát âm là /ɜ:/. Các từ còn lại là /i:/." },
+        { id: 47, q: "cli<u>mb</u>, li<u>mb</u>, bul<u>b</u>, tom<u>b</u>", a: "bul<u>b</u>", e: "Giải thích: 'bulb' phát âm rõ /b/. Các từ còn lại 'b' là âm câm." },
+        { id: 48, q: "enou<u>gh</u>, cou<u>gh</u>, thou<u>gh</u>, rou<u>gh</u>", a: "thou<u>gh</u>", e: "Giải thích: 'though' có âm 'gh' câm. Các từ còn lại phát âm là /f/." },
+        { id: 49, q: "<u>g</u>ene, gad<u>g</u>et, <u>g</u>et, <u>g</u>entle", a: "<u>g</u>et", e: "Giải thích: 'get' phát âm là /ɡ/. Các từ còn lại là /dʒ/." },
+        { id: 50, q: "h<u>ow</u>, t<u>ow</u>n, sl<u>ow</u>, p<u>ow</u>er", a: "sl<u>ow</u>", e: "Giải thích: 'slow' phát âm là /əʊ/. Các từ còn lại là /aʊ/." },
+        { id: 100, q: "p<u>e</u>n, h<u>e</u>n, m<u>e</u>n, <u>e</u>vening", a: "<u>e</u>vening", e: "Giải thích: 'evening' phát âm là /i:/. Các từ còn lại là /e/." }
+    ];
+
+    let currentQuestions = [];
+    let stats = JSON.parse(localStorage.getItem('pronunciation_stats')) || {};
+
+    function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+    // Giải thuật chọn câu hỏi thông minh: Ưu tiên câu có điểm sai cao
+    function getSmartQuestions(count) {
+        // Gán trọng số cho mỗi câu: trọng số = 1 + (số lần sai * 2)
+        let weightedPool = [];
+        questionBank.forEach(q => {
+            let weight = 1 + (stats[q.id] || 0) * 2; 
+            for(let i=0; i < weight; i++) {
+                weightedPool.push(q);
+            }
+        });
+        
+        shuffle(weightedPool);
+        let selected = [];
+        let selectedIds = new Set();
+        
+        for (let q of weightedPool) {
+            if (!selectedIds.has(q.id)) {
+                selected.push(q);
+                selectedIds.add(q.id);
+            }
+            if (selected.length === count) break;
+        }
+        return selected;
+    }
+
+    function initQuiz() {
+        const area = document.getElementById('quiz-area');
+        const resultDiv = document.getElementById('result-summary');
+        resultDiv.innerText = "";
+        area.innerHTML = "";
+        
+        currentQuestions = getSmartQuestions(6);
+
+        currentQuestions.forEach((data, index) => {
+            const options = data.q.split(', ').map(s => s.trim());
+            const shuffledOptions = shuffle([...options]);
+
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'quiz-item';
+            itemDiv.id = `q-container-${index}`;
+
+            let html = `<div><span class="question-text">${index + 1}. Choose the different sound:</span>`;
+            html += `<div class="options-grid">`;
+            shuffledOptions.forEach((opt, optIdx) => {
+                html += `
+                    <label class="option-label" id="label-${index}-${optIdx}">
+                        <input type="radio" name="q${index}" value='${opt}' onclick="selectOpt(${index}, ${optIdx})">
+                        ${opt}
+                    </label>
+                `;
+            });
+            html += `</div></div>`;
+            html += `<div id="ex-${index}" class="explanation">${data.e}</div>`;
+            itemDiv.innerHTML = html;
+            area.appendChild(itemDiv);
+        });
+        area.scrollTop = 0;
+    }
+
+    window.selectOpt = function(qIdx, optIdx) {
+        const container = document.getElementById(`q-container-${qIdx}`);
+        container.querySelectorAll('.option-label').forEach(el => el.classList.remove('selected'));
+        document.getElementById(`label-${qIdx}-${optIdx}`).classList.add('selected');
+    };
+
+    function calculateScore() {
+        let correctCount = 0;
+        currentQuestions.forEach((data, index) => {
+            const container = document.getElementById(`q-container-${index}`);
+            const options = container.querySelectorAll('input');
+            const expDiv = document.getElementById(`ex-${index}`);
+            let selectedValue = "";
+            
+            options.forEach(opt => {
+                const label = opt.parentElement;
+                if (opt.checked) selectedValue = opt.value;
+                if (opt.value === data.a) label.classList.add('correct-ans');
+            });
+
+            if (selectedValue === data.a) {
+                correctCount++;
+                // Giảm trọng số nếu đúng (tối thiểu là 0)
+                if(stats[data.id] > 0) stats[data.id]--;
+            } else {
+                // Tăng trọng số nếu sai hoặc bỏ trống
+                stats[data.id] = (stats[data.id] || 0) + 1;
+                expDiv.style.display = 'block';
+                // Đánh dấu câu sai
+                options.forEach(opt => {
+                    if (opt.checked) opt.parentElement.classList.add('wrong-ans');
+                });
+            }
+        });
+
+        localStorage.setItem('pronunciation_stats', JSON.stringify(stats));
+        
+        // Giải thuật chấm điểm tỷ lệ
+        const percent = Math.round((correctCount / currentQuestions.length) * 100);
+        let rank = "Cần cố gắng!";
+        if (percent >= 100) rank = "Xuất sắc!";
+        else if (percent >= 80) rank = "Giỏi!";
+        else if (percent >= 50) rank = "Khá";
+
+        document.getElementById('result-summary').innerHTML = 
+            `${correctCount}/6 (${percent}%) - ${rank}`;
+    }
+
+    initQuiz();
+</script>
+
+</body>
+</html>
